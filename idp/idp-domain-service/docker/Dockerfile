@@ -18,29 +18,26 @@
 #
 #---------------------------------------------------------------
 
-    FROM alpine:3.21.3
+    # Use Ubuntu-based OpenJDK for better ARM64 compatibility
+    FROM eclipse-temurin:21-jre
 
     # Set environment variables
     ENV LANG='en_US.UTF-8' LANGUAGE='en_US:en' LC_ALL='en_US.UTF-8'
     
     # Install required dependencies
-    RUN apk add --no-cache \
+    RUN apt-get update && apt-get install -y --no-install-recommends \
         bash \
         curl \
         tzdata \
         ca-certificates \
         fontconfig \
-        libstdc++ \
-        openjdk21-jre \
         openssl \
-        libc6-compat
+        && rm -rf /var/lib/apt/lists/*
     
     # Ensure /tmp directory exists and is writable
     RUN mkdir -p /tmp && chmod 1777 /tmp
     
-    # Set Java environment variables
-    ENV JAVA_HOME=/usr/lib/jvm/java-21-openjdk \
-        PATH="/usr/lib/jvm/java-21-openjdk/bin:$PATH"
+    # Java is already set by eclipse-temurin base image
     ENV METRICS_ENABLED=false
     
     # Define user and group variables
@@ -50,9 +47,9 @@
     ARG USER_GROUP_ID=10001
     ARG USER_HOME=/home/${USER}
     
-    # Create user and group
-    RUN addgroup -g ${USER_GROUP_ID} ${USER_GROUP} \
-        && adduser -D -h ${USER_HOME} -u ${USER_ID} -G ${USER_GROUP} ${USER}
+    # Create user and group (Ubuntu/Debian syntax)
+    RUN groupadd -g ${USER_GROUP_ID} ${USER_GROUP} \
+        && useradd -m -d ${USER_HOME} -u ${USER_ID} -g ${USER_GROUP} -s /bin/bash ${USER}
     
     # Add application files
     ADD idp ${USER_HOME}/idp

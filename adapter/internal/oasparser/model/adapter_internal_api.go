@@ -726,9 +726,9 @@ func (adapterInternalAPI *AdapterInternalAPI) SetInfoHTTPRouteCR(ctx context.Con
 
 				switch filter.URLRewrite.Path.Type {
 				case gwapiv1.FullPathHTTPPathModifier:
-					policyParameters[constants.RewritePathResourcePath] = backendBasePath + *filter.URLRewrite.Path.ReplaceFullPath
+					policyParameters[constants.RewritePathResourcePath] = joinPaths(backendBasePath, *filter.URLRewrite.Path.ReplaceFullPath)
 				case gwapiv1.PrefixMatchHTTPPathModifier:
-					policyParameters[constants.RewritePathResourcePath] = backendBasePath + *filter.URLRewrite.Path.ReplacePrefixMatch
+					policyParameters[constants.RewritePathResourcePath] = joinPaths(backendBasePath, *filter.URLRewrite.Path.ReplacePrefixMatch)
 				}
 
 				policies.Request = append(policies.Request, Policy{
@@ -879,9 +879,9 @@ func (adapterInternalAPI *AdapterInternalAPI) SetInfoHTTPRouteCR(ctx context.Con
 
 				switch filter.RequestRedirect.Path.Type {
 				case gwapiv1.FullPathHTTPPathModifier:
-					policyParameters[constants.RedirectPath] = backendBasePath + *filter.RequestRedirect.Path.ReplaceFullPath
+					policyParameters[constants.RedirectPath] = joinPaths(backendBasePath, *filter.RequestRedirect.Path.ReplaceFullPath)
 				case gwapiv1.PrefixMatchHTTPPathModifier:
-					policyParameters[constants.RedirectPath] = backendBasePath + *filter.RequestRedirect.Path.ReplacePrefixMatch
+					policyParameters[constants.RedirectPath] = joinPaths(backendBasePath, *filter.RequestRedirect.Path.ReplacePrefixMatch)
 				}
 				requestRedirectEndpoint.Basepath = policyParameters[constants.RedirectPath].(string)
 
@@ -1019,14 +1019,14 @@ func (adapterInternalAPI *AdapterInternalAPI) SetInfoHTTPRouteCR(ctx context.Con
 					policyParameters[constants.RewritePathType] = gwapiv1.FullPathHTTPPathModifier
 				}
 				policyParameters[constants.IncludeQueryParams] = true
-				policyParameters[constants.RewritePathResourcePath] = strings.TrimSuffix(backendBasePath, "/") + *match.Path.Value
+				policyParameters[constants.RewritePathResourcePath] = joinPaths(backendBasePath, *match.Path.Value)
 				policies.Request = append(policies.Request, Policy{
 					PolicyName: string(gwapiv1.HTTPRouteFilterURLRewrite),
 					Action:     constants.ActionRewritePath,
 					Parameters: policyParameters,
 				})
 			}
-			resourcePath := adapterInternalAPI.xWso2Basepath + *match.Path.Value
+			resourcePath := joinPaths(adapterInternalAPI.xWso2Basepath, *match.Path.Value)
 			matchID := getMatchID(httpRoute.Namespace, httpRoute.Name, ruleID, matchID)
 			operations := getAllowedOperations(matchID, match.Method, policies, apiAuth,
 				parseRateLimitPolicyToInternal(resourceRatelimitPolicy), scopes, mirrorEndpointClusters)
@@ -1139,7 +1139,9 @@ func (adapterInternalAPI *AdapterInternalAPI) SetInfoHTTPRouteCR(ctx context.Con
 		var oauth2Enabled bool
 		var apiKeyEnabled bool
 		var jwtEnabled bool
-		if authSpec.AuthTypes.OAuth2.Required != "" && authSpec.AuthTypes.OAuth2.Disabled != true {
+		loggers.LoggerAPI.Infof("authSpec.AuthTypes - OAuth2: %+v, APIKey: %+v, JWT: %+v, All: %+v", authSpec.AuthTypes.OAuth2, authSpec.AuthTypes.APIKey, authSpec.AuthTypes.JWT, authSpec.AuthTypes)
+
+		if authSpec.AuthTypes.OAuth2.Disabled != true && authSpec.AuthTypes.OAuth2.Required != "" {
 			oauth2Enabled = true
 			required = required || authSpec.AuthTypes.OAuth2.Required == "mandatory"
 		}
@@ -1153,13 +1155,13 @@ func (adapterInternalAPI *AdapterInternalAPI) SetInfoHTTPRouteCR(ctx context.Con
 			required = required || false
 		}
 		if jwtEnabled {
-			adapterInternalAPI.SetApplicationSecurity(constants.JWT, false)
+			adapterInternalAPI.SetApplicationSecurity(constants.JWT, required)
 		}
 		if oauth2Enabled {
-			adapterInternalAPI.SetApplicationSecurity(constants.OAuth2, false)
+			adapterInternalAPI.SetApplicationSecurity(constants.OAuth2, required)
 		}
 		if apiKeyEnabled {
-			adapterInternalAPI.SetApplicationSecurity(constants.APIKey, false)
+			adapterInternalAPI.SetApplicationSecurity(constants.APIKey, required)
 		}
 	} else {
 		adapterInternalAPI.SetApplicationSecurity(constants.OAuth2, true)
@@ -1906,7 +1908,7 @@ func (adapterInternalAPI *AdapterInternalAPI) SetInfoGRPCRouteCR(grpcRoute *gwap
 		var oauth2Enabled bool
 		var apiKeyEnabled bool
 		var jwtEnabled bool
-		if authSpec.AuthTypes.OAuth2.Required != "" {
+		if authSpec.AuthTypes.OAuth2.Disabled != true && authSpec.AuthTypes.OAuth2.Required != "" {
 			oauth2Enabled = true
 			required = required || authSpec.AuthTypes.OAuth2.Required == "mandatory"
 		}
@@ -1920,13 +1922,13 @@ func (adapterInternalAPI *AdapterInternalAPI) SetInfoGRPCRouteCR(grpcRoute *gwap
 			required = required || false
 		}
 		if jwtEnabled {
-			adapterInternalAPI.SetApplicationSecurity(constants.JWT, false)
+			adapterInternalAPI.SetApplicationSecurity(constants.JWT, required)
 		}
 		if oauth2Enabled {
-			adapterInternalAPI.SetApplicationSecurity(constants.OAuth2, false)
+			adapterInternalAPI.SetApplicationSecurity(constants.OAuth2, required)
 		}
 		if apiKeyEnabled {
-			adapterInternalAPI.SetApplicationSecurity(constants.APIKey, false)
+			adapterInternalAPI.SetApplicationSecurity(constants.APIKey, required)
 		}
 	} else {
 		adapterInternalAPI.SetApplicationSecurity(constants.OAuth2, true)
@@ -2149,6 +2151,41 @@ func CreateDummyAdapterInternalAPIForTests(title, version, basePath string, reso
 		xWso2Basepath: basePath,
 		resources:     resources,
 	}
+}
+
+// joinPaths safely concatenates basePath and path, handling various edge cases
+func joinPaths(basePath, path string) string {
+	// Trim spaces from both inputs
+	basePath = strings.TrimSpace(basePath)
+	path = strings.TrimSpace(path)
+
+	// Handle empty basePath
+	if basePath == "" {
+		return path
+	}
+
+	// Handle empty path
+	if path == "" {
+		return basePath
+	}
+
+	// If basePath is just "/", return the path as is to avoid "//" prefix
+	if basePath == "/" {
+		return path
+	}
+
+	// Handle case where path doesn't start with "/" but basePath doesn't end with "/"
+	// This ensures proper path formation
+	if !strings.HasSuffix(basePath, "/") && !strings.HasPrefix(path, "/") {
+		return basePath + "/" + path
+	}
+
+	// Handle double slash case where basePath ends with "/" and path starts with "/"
+	if strings.HasSuffix(basePath, "/") && strings.HasPrefix(path, "/") {
+		return basePath + strings.TrimPrefix(path, "/")
+	}
+
+	return basePath + path
 }
 
 func prepareAIRatelimitIdentifier(org string, namespacedName types.NamespacedName, spec *dpv1alpha3.AIRateLimitPolicySpec) string {
