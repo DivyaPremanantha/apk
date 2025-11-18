@@ -4,7 +4,19 @@ metadata:
   name: sand-http-bin-authentication
 spec:
   override:
-    disabled: true
+    authTypes:
+      apiKey:
+        keys:
+        - in: Header
+          name: api-key
+        required: mandatory
+      jwt:
+        disabled: true
+        header: internal-key
+      oauth2:
+        disabled: true
+        header: Authorization
+        required: mandatory
     # serviceRef:
     #   group: wso2/v1alpha2
     #   kind: Backend

@@ -1139,7 +1139,9 @@ func (adapterInternalAPI *AdapterInternalAPI) SetInfoHTTPRouteCR(ctx context.Con
 		var oauth2Enabled bool
 		var apiKeyEnabled bool
 		var jwtEnabled bool
-		if authSpec.AuthTypes.OAuth2.Required != "" && authSpec.AuthTypes.OAuth2.Disabled != true {
+		loggers.LoggerAPI.Infof("authSpec.AuthTypes - OAuth2: %+v, APIKey: %+v, JWT: %+v, All: %+v", authSpec.AuthTypes.OAuth2, authSpec.AuthTypes.APIKey, authSpec.AuthTypes.JWT, authSpec.AuthTypes)
+
+		if authSpec.AuthTypes.OAuth2.Disabled != true && authSpec.AuthTypes.OAuth2.Required != "" {
 			oauth2Enabled = true
 			required = required || authSpec.AuthTypes.OAuth2.Required == "mandatory"
 		}
@@ -1153,13 +1155,13 @@ func (adapterInternalAPI *AdapterInternalAPI) SetInfoHTTPRouteCR(ctx context.Con
 			required = required || false
 		}
 		if jwtEnabled {
-			adapterInternalAPI.SetApplicationSecurity(constants.JWT, false)
+			adapterInternalAPI.SetApplicationSecurity(constants.JWT, required)
 		}
 		if oauth2Enabled {
-			adapterInternalAPI.SetApplicationSecurity(constants.OAuth2, false)
+			adapterInternalAPI.SetApplicationSecurity(constants.OAuth2, required)
 		}
 		if apiKeyEnabled {
-			adapterInternalAPI.SetApplicationSecurity(constants.APIKey, false)
+			adapterInternalAPI.SetApplicationSecurity(constants.APIKey, required)
 		}
 	} else {
 		adapterInternalAPI.SetApplicationSecurity(constants.OAuth2, true)
@@ -1906,7 +1908,7 @@ func (adapterInternalAPI *AdapterInternalAPI) SetInfoGRPCRouteCR(grpcRoute *gwap
 		var oauth2Enabled bool
 		var apiKeyEnabled bool
 		var jwtEnabled bool
-		if authSpec.AuthTypes.OAuth2.Required != "" {
+		if authSpec.AuthTypes.OAuth2.Disabled != true && authSpec.AuthTypes.OAuth2.Required != "" {
 			oauth2Enabled = true
 			required = required || authSpec.AuthTypes.OAuth2.Required == "mandatory"
 		}
@@ -1920,13 +1922,13 @@ func (adapterInternalAPI *AdapterInternalAPI) SetInfoGRPCRouteCR(grpcRoute *gwap
 			required = required || false
 		}
 		if jwtEnabled {
-			adapterInternalAPI.SetApplicationSecurity(constants.JWT, false)
+			adapterInternalAPI.SetApplicationSecurity(constants.JWT, required)
 		}
 		if oauth2Enabled {
-			adapterInternalAPI.SetApplicationSecurity(constants.OAuth2, false)
+			adapterInternalAPI.SetApplicationSecurity(constants.OAuth2, required)
 		}
 		if apiKeyEnabled {
-			adapterInternalAPI.SetApplicationSecurity(constants.APIKey, false)
+			adapterInternalAPI.SetApplicationSecurity(constants.APIKey, required)
 		}
 	} else {
 		adapterInternalAPI.SetApplicationSecurity(constants.OAuth2, true)
