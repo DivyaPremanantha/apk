@@ -1,0 +1,103 @@
+apiVersion: dp.wso2.com/v1alpha3
+kind: API
+metadata:
+  name: test-api-with-manual-key
+  namespace: default
+spec:
+  apiName: test-api-with-manual-key
+  apiType: REST
+  apiVersion: 1.0.0
+  basePath: /test-api/1.0.0
+  organization: default
+  production:
+    - routeRefs:
+        - test-manual-api-route
+---
+apiVersion: dp.wso2.com/v1alpha5
+kind: Backend
+metadata:
+  name: test-httpbin-backend
+  namespace: default
+spec:
+  services:
+    - host: httpbin
+      port: 80
+  protocol: http
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: test-manual-api-route
+  namespace: default
+spec:
+  hostnames:
+    - test.gw.wso2.com
+  parentRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: wso2-apk-default
+      sectionName: httpslistener
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /test-api/1.0.0
+      backendRefs:
+        - group: dp.wso2.com
+          kind: Backend
+          name: test-httpbin-backend
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            path:
+              type: ReplacePrefixMatch
+              replacePrefixMatch: /
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: httpbin
+  namespace: default
+spec:
+  selector:
+    app: httpbin
+  ports:
+    - protocol: TCP
+      port: 80
+      targetPort: 80
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: httpbin
+  namespace: default
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: httpbin
+  template:
+    metadata:
+      labels:
+        app: httpbin
+    spec:
+      containers:
+        - name: httpbin
+          image: kennethreitz/httpbin
+          ports:
+            - containerPort: 80
+---
+apiVersion: dp.wso2.com/v1alpha1
+kind: Authentication
+metadata:
+  name: test-api-manual-authentication
+  namespace: default
+spec:
+  default:
+    authTypes:
+      apiKey:
+        - in: Header
+          name: X-API-Key
+  targetRef:
+    kind: API
+    name: test-api-with-manual-key

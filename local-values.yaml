@@ -1,0 +1,40 @@
+# Override values for local development with Rancher Desktop
+# This sets imagePullPolicy to IfNotPresent so Kubernetes uses locally built images
+
+wso2:
+  apk:
+    dp:
+      adapter:
+        deployment:
+          imagePullPolicy: IfNotPresent
+      
+      ratelimiter:
+        deployment:
+          imagePullPolicy: IfNotPresent
+      
+      configdeployer:
+        deployment:
+          imagePullPolicy: IfNotPresent
+      
+      commonController:
+        deployment:
+          imagePullPolicy: IfNotPresent
+      
+      gatewayRuntime:
+        deployment:
+          router:
+            imagePullPolicy: IfNotPresent
+          enforcer:
+            imagePullPolicy: IfNotPresent
+            env:
+              LOG_LEVEL: "DEBUG"
+
+# IDP is at root level, not under wso2.apk
+idp:
+  idpds:
+    deployment:
+      imagePullPolicy: IfNotPresent
+  
+  idpui:
+    deployment:
+      imagePullPolicy: IfNotPresent
